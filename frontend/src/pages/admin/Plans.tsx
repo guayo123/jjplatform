@@ -206,7 +206,7 @@ export default function Plans() {
               </div>
 
               <div>
-                <label className={lbl}>Profesor</label>
+                <label className={lbl}>Profesor a cargo</label>
                 {professors.length === 0 ? (
                   <p className="text-xs text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2">
                     No hay profesores creados.{' '}

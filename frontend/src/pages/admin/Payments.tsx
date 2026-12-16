@@ -12,6 +12,7 @@ import type { FamilyDue, Payment, PaymentForm, Plan, TransferReview } from '../.
 import FormInput from '../../components/FormInput';
 import FormSelect from '../../components/FormSelect';
 import TransferReviews from './TransferReviews';
+import PaymentsByProfessor from './PaymentsByProfessor';
 
 const MONTH_NAMES = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
 
@@ -60,7 +61,7 @@ export default function Payments() {
   const [abonoTarget, setAbonoTarget] = useState<Payment | null>(null);
   const [abonoInput, setAbonoInput] = useState('');
   const [savingAbono, setSavingAbono] = useState(false);
-  const [view, setView] = useState<'month' | 'plan'>('month');
+  const [view, setView] = useState<'month' | 'plan' | 'professor'>('month');
   const [plans, setPlans] = useState<Plan[]>([]);
   const [selectedPlanId, setSelectedPlanId] = useState<number | null>(null);
   /** Receipts waiting for review (any month); the selected month's students show "En revisión". */
@@ -267,7 +268,7 @@ export default function Payments() {
     buildSteps: () => [
       {
         element: '[data-tour="vista-pagos"]',
-        popover: { title: 'Vista y período', description: 'Cambia entre ver los pagos por mes o por plan, y elige el mes y año.', side: 'bottom', align: 'start' },
+        popover: { title: 'Vista y período', description: 'Cambia entre ver los pagos por mes, por plan o por profesor (alumnos de cada plan según quién dicta sus clases), y elige el mes y año.', side: 'bottom', align: 'start' },
       },
       ...(canEdit
         ? [{
@@ -351,6 +352,12 @@ export default function Payments() {
           >
             Por plan
           </button>
+          <button
+            onClick={() => setView('professor')}
+            className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${view === 'professor' ? 'bg-white shadow-sm text-gray-800' : 'text-gray-500 hover:text-gray-700'}`}
+          >
+            Por profesor
+          </button>
         </div>
 
         <FormSelect
@@ -370,106 +377,7 @@ export default function Payments() {
         />
       </div>
 
-      {/* ── Vista por plan ─────────────────────────────────────────────────── */}
-      {view === 'plan' && (
-        <div className="space-y-5">
-          <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
-            <label className="block text-xs font-semibold uppercase tracking-wider text-gray-400 mb-1.5">Seleccionar plan</label>
-            <FormSelect
-              value={selectedPlanId ?? ''}
-              onChange={(e) => setSelectedPlanId(e.target.value ? Number(e.target.value) : null)}
-              className="max-w-sm"
-            >
-              <option value="">Seleccionar plan…</option>
-              {Object.entries(plansByDiscipline).map(([discipline, dPlans]) => (
-                <optgroup key={discipline} label={discipline}>
-                  {dPlans.map((p) => (
-                    <option key={p.id} value={p.id}>{p.name}</option>
-                  ))}
-                </optgroup>
-              ))}
-            </FormSelect>
-          </div>
-
-          {selectedPlan && (
-            <div className="bg-white rounded-xl shadow-sm p-5">
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  <h2 className="font-semibold text-gray-800">{selectedPlan.name}</h2>
-                  <p className="text-sm text-gray-500 mt-0.5">
-                    {MONTH_NAMES[month - 1]} {year} — {planStudents.length} alumno{planStudents.length !== 1 ? 's' : ''} matriculado{planStudents.length !== 1 ? 's' : ''}
-                  </p>
-                </div>
-                <div className="flex gap-3 text-xs font-medium">
-                  <span className="flex items-center gap-1.5 text-green-600">
-                    <span className="w-2 h-2 rounded-full bg-green-500 inline-block" />
-                    Pagado: {planStudents.filter(s => { const p = payments.find(x => x.studentId === s.id); return p && (p.remaining ?? 0) === 0; }).length}
-                  </span>
-                  <span className="flex items-center gap-1.5 text-orange-500">
-                    <span className="w-2 h-2 rounded-full bg-orange-400 inline-block" />
-                    Abono: {planStudents.filter(s => { const p = payments.find(x => x.studentId === s.id); return p && (p.remaining ?? 0) > 0; }).length}
-                  </span>
-                  <span className="flex items-center gap-1.5 text-red-500">
-                    <span className="w-2 h-2 rounded-full bg-red-500 inline-block" />
-                    Pendiente: {planStudents.filter(s => !payments.find(x => x.studentId === s.id) && !inReviewIds.has(s.id)).length}
-                  </span>
-                </div>
-              </div>
-
-              {planStudents.length === 0 ? (
-                <p className="text-sm text-gray-400 py-4 text-center">Ningún alumno matriculado en este plan.</p>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {planStudents.map((student) => {
-                    const payment = payments.find((p) => p.studentId === student.id);
-                    const remaining = payment?.remaining ?? null;
-                    const isPartial = remaining != null && remaining > 0;
-                    const isPaid = !!payment && !isPartial;
-
-                    let statusColor = 'border-red-200 bg-red-50';
-                    let dotColor = 'bg-red-500';
-                    if (isPaid) { statusColor = 'border-green-200 bg-green-50'; dotColor = 'bg-green-500'; }
-                    else if (isPartial) { statusColor = 'border-orange-200 bg-orange-50'; dotColor = 'bg-orange-400'; }
-                    else if (inReviewIds.has(student.id)) { statusColor = 'border-blue-200 bg-blue-50'; dotColor = 'bg-blue-500'; }
-
-                    return (
-                      <div key={student.id} className={`flex items-center gap-3 p-3 rounded-lg border ${statusColor}`}>
-                        <div className={`w-3 h-3 rounded-full flex-shrink-0 ${dotColor}`} />
-                        <span className="text-sm font-medium truncate">{student.name}</span>
-                        <div className="ml-auto text-right flex-shrink-0">
-                          {payment ? (
-                            <>
-                              <div className={`text-xs font-semibold ${isPaid ? 'text-green-600' : 'text-orange-600'}`}>
-                                {formatCLP(Number(payment.amount))}
-                                {payment.expectedAmount != null && ` / ${formatCLP(payment.expectedAmount)}`}
-                              </div>
-                              {isPartial && canEdit && (
-                                <button
-                                  onClick={() => setAbonoTarget(payment)}
-                                  className="text-xs text-primary-600 hover:underline mt-0.5"
-                                >
-                                  + Abonar
-                                </button>
-                              )}
-                            </>
-                          ) : inReviewIds.has(student.id) ? (
-                            <span className="text-xs font-medium text-blue-600">En revisión</span>
-                          ) : (
-                            <span className="text-xs font-medium text-red-600">Pendiente</span>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-
-      {view === 'month' && (<>
-
+      {/* Payment form and abono modal: shared by every view (tapping a student in "Por plan" / "Por profesor"). */}
       {/* Payment form */}
       {canEdit && showForm && (
         <form ref={formRef} onSubmit={handleCreate} className="bg-gray-900 border border-gray-800 rounded-xl p-6 mb-6 space-y-5">
@@ -760,6 +668,121 @@ export default function Payments() {
           </form>
         </div>
       )}
+
+      {view === 'professor' && (
+        <PaymentsByProfessor
+          month={month}
+          year={year}
+          plans={plans}
+          students={monthStudents}
+          payments={payments}
+          statusOf={statusOf}
+          canEdit={canEdit}
+          onRegister={registerFor}
+          onAbono={setAbonoTarget}
+        />
+      )}
+
+      {/* ── Vista por plan ─────────────────────────────────────────────────── */}
+      {view === 'plan' && (
+        <div className="space-y-5">
+          <div className="bg-gray-900 border border-gray-800 rounded-xl p-5">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-gray-400 mb-1.5">Seleccionar plan</label>
+            <FormSelect
+              value={selectedPlanId ?? ''}
+              onChange={(e) => setSelectedPlanId(e.target.value ? Number(e.target.value) : null)}
+              className="max-w-sm"
+            >
+              <option value="">Seleccionar plan…</option>
+              {Object.entries(plansByDiscipline).map(([discipline, dPlans]) => (
+                <optgroup key={discipline} label={discipline}>
+                  {dPlans.map((p) => (
+                    <option key={p.id} value={p.id}>{p.name}</option>
+                  ))}
+                </optgroup>
+              ))}
+            </FormSelect>
+          </div>
+
+          {selectedPlan && (
+            <div className="bg-white rounded-xl shadow-sm p-5">
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h2 className="font-semibold text-gray-800">{selectedPlan.name}</h2>
+                  <p className="text-sm text-gray-500 mt-0.5">
+                    {MONTH_NAMES[month - 1]} {year} — {planStudents.length} alumno{planStudents.length !== 1 ? 's' : ''} matriculado{planStudents.length !== 1 ? 's' : ''}
+                  </p>
+                </div>
+                <div className="flex gap-3 text-xs font-medium">
+                  <span className="flex items-center gap-1.5 text-green-600">
+                    <span className="w-2 h-2 rounded-full bg-green-500 inline-block" />
+                    Pagado: {planStudents.filter(s => { const p = payments.find(x => x.studentId === s.id); return p && (p.remaining ?? 0) === 0; }).length}
+                  </span>
+                  <span className="flex items-center gap-1.5 text-orange-500">
+                    <span className="w-2 h-2 rounded-full bg-orange-400 inline-block" />
+                    Abono: {planStudents.filter(s => { const p = payments.find(x => x.studentId === s.id); return p && (p.remaining ?? 0) > 0; }).length}
+                  </span>
+                  <span className="flex items-center gap-1.5 text-red-500">
+                    <span className="w-2 h-2 rounded-full bg-red-500 inline-block" />
+                    Pendiente: {planStudents.filter(s => !payments.find(x => x.studentId === s.id) && !inReviewIds.has(s.id)).length}
+                  </span>
+                </div>
+              </div>
+
+              {planStudents.length === 0 ? (
+                <p className="text-sm text-gray-400 py-4 text-center">Ningún alumno matriculado en este plan.</p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {planStudents.map((student) => {
+                    const payment = payments.find((p) => p.studentId === student.id);
+                    const remaining = payment?.remaining ?? null;
+                    const isPartial = remaining != null && remaining > 0;
+                    const isPaid = !!payment && !isPartial;
+
+                    let statusColor = 'border-red-200 bg-red-50';
+                    let dotColor = 'bg-red-500';
+                    if (isPaid) { statusColor = 'border-green-200 bg-green-50'; dotColor = 'bg-green-500'; }
+                    else if (isPartial) { statusColor = 'border-orange-200 bg-orange-50'; dotColor = 'bg-orange-400'; }
+                    else if (inReviewIds.has(student.id)) { statusColor = 'border-blue-200 bg-blue-50'; dotColor = 'bg-blue-500'; }
+
+                    return (
+                      <div key={student.id} className={`flex items-center gap-3 p-3 rounded-lg border ${statusColor}`}>
+                        <div className={`w-3 h-3 rounded-full flex-shrink-0 ${dotColor}`} />
+                        <span className="text-sm font-medium truncate">{student.name}</span>
+                        <div className="ml-auto text-right flex-shrink-0">
+                          {payment ? (
+                            <>
+                              <div className={`text-xs font-semibold ${isPaid ? 'text-green-600' : 'text-orange-600'}`}>
+                                {formatCLP(Number(payment.amount))}
+                                {payment.expectedAmount != null && ` / ${formatCLP(payment.expectedAmount)}`}
+                              </div>
+                              {isPartial && canEdit && (
+                                <button
+                                  onClick={() => setAbonoTarget(payment)}
+                                  className="text-xs text-primary-600 hover:underline mt-0.5"
+                                >
+                                  + Abonar
+                                </button>
+                              )}
+                            </>
+                          ) : inReviewIds.has(student.id) ? (
+                            <span className="text-xs font-medium text-blue-600">En revisión</span>
+                          ) : (
+                            <span className="text-xs font-medium text-red-600">Pendiente</span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {view === 'month' && (<>
+
 
       {/* Month summary: money in, and who is where. Tiles double as filters for the list below. */}
       <div className="bg-white rounded-xl shadow-sm p-5 mb-4">

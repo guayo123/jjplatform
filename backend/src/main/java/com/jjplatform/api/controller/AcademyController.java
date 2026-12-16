@@ -170,11 +170,11 @@ public class AcademyController {
 
         Plan plan = null;
         if (req.planId() != null) {
-            plan = planRepository.findById(req.planId()).orElse(null);
+            plan = planRepository.findById(req.planId()).filter(x -> x.getAcademy().getId().equals(academyId)).orElse(null);
         }
         Professor professor = null;
         if (req.professorId() != null) {
-            professor = professorRepository.findById(req.professorId()).orElse(null);
+            professor = professorRepository.findById(req.professorId()).filter(x -> x.getAcademy().getId().equals(academyId)).orElse(null);
         }
         String className = (req.className() != null && !req.className().isBlank())
                 ? req.className()
@@ -207,7 +207,7 @@ public class AcademyController {
         if (req.endTime() != null) s.setEndTime(LocalTime.parse(req.endTime()));
 
         if (req.planId() != null) {
-            Plan plan = planRepository.findById(req.planId()).orElse(null);
+            Plan plan = planRepository.findById(req.planId()).filter(x -> x.getAcademy().getId().equals(academyId)).orElse(null);
             s.setPlan(plan);
             if (plan != null && (req.className() == null || req.className().isBlank())) {
                 s.setClassName(plan.getName());
@@ -219,7 +219,7 @@ public class AcademyController {
             s.setClassName(req.className());
         }
         if (req.professorId() != null) {
-            s.setProfessor(professorRepository.findById(req.professorId()).orElse(null));
+            s.setProfessor(professorRepository.findById(req.professorId()).filter(x -> x.getAcademy().getId().equals(academyId)).orElse(null));
         } else {
             s.setProfessor(null);
         }
@@ -266,11 +266,11 @@ public class AcademyController {
 
         Discipline discipline = null;
         if (req.disciplineId() != null) {
-            discipline = disciplineRepository.findById(req.disciplineId()).orElse(null);
+            discipline = disciplineRepository.findById(req.disciplineId()).filter(x -> x.getAcademy().getId().equals(academyId)).orElse(null);
         }
         Professor professor = null;
         if (req.professorId() != null) {
-            professor = professorRepository.findById(req.professorId()).orElse(null);
+            professor = professorRepository.findById(req.professorId()).filter(x -> x.getAcademy().getId().equals(academyId)).orElse(null);
         }
 
         Plan plan = Plan.builder()
@@ -306,13 +306,13 @@ public class AcademyController {
         if (req.displayOrder() != null) plan.setDisplayOrder(req.displayOrder());
 
         if (req.disciplineId() != null) {
-            Discipline discipline = disciplineRepository.findById(req.disciplineId()).orElse(null);
+            Discipline discipline = disciplineRepository.findById(req.disciplineId()).filter(x -> x.getAcademy().getId().equals(academyId)).orElse(null);
             plan.setDiscipline(discipline);
         } else {
             plan.setDiscipline(null);
         }
         if (req.professorId() != null) {
-            Professor professor = professorRepository.findById(req.professorId()).orElse(null);
+            Professor professor = professorRepository.findById(req.professorId()).filter(x -> x.getAcademy().getId().equals(academyId)).orElse(null);
             plan.setProfessor(professor);
         } else {
             plan.setProfessor(null);

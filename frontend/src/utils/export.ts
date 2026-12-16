@@ -224,3 +224,81 @@ export function exportPaymentsPDF(payments: Payment[], month: number, year: numb
 
   doc.save(`pagos_${MONTH_NAMES[month - 1].toLowerCase()}_${year}.pdf`);
 }
+
+/** One plan as taught by one professor, for the "Por profesor" report. */
+export interface ProfessorReportSection {
+  professor: string;
+  plan: string;
+  price: number;
+  /** This professor's classes of the plan, e.g. "Mar 19:00–20:30, Jue 19:00–20:30". */
+  classes: string;
+  /** Other professors teaching the same plan, e.g. "Juan (Lun, Mié, Vie)"; empty when not shared. */
+  sharedWith: string;
+  /** Collected for this plan in the month (each payment split by plan price). */
+  collected: number;
+  /** paid = this plan's share of the month payment; paidMonth = the whole payment. */
+  students: { name: string; status: string; paid: number; paidMonth: number; plansCount: number }[];
+}
+
+export function exportByProfessorExcel(sections: ProfessorReportSection[], month: number, year: number) {
+  const summary = sections.map((s) => ({
+    Profesor: s.professor,
+    Plan: s.plan,
+    'Valor plan': formatClp(s.price),
+    Clases: s.classes,
+    'Compartido con': s.sharedWith || '—',
+    Alumnos: s.students.length,
+    Pagados: s.students.filter((st) => st.status === 'Pagado').length,
+    Abono: s.students.filter((st) => st.status === 'Abono').length,
+    Pendientes: s.students.filter((st) => st.status !== 'Pagado' && st.status !== 'Abono').length,
+    Recaudado: formatClp(s.collected),
+  }));
+  const detail = sections.flatMap((s) => s.students.map((st) => ({
+    Profesor: s.professor,
+    Plan: s.plan,
+    Alumno: st.name,
+    Estado: st.status,
+    'Pagado (este plan)': st.paid > 0 ? formatClp(st.paid) : '—',
+    'Pago total del mes': st.paidMonth > 0 ? formatClp(st.paidMonth) : '—',
+    'Planes del alumno': st.plansCount,
+  })));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summary), 'Resumen');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(detail), 'Alumnos');
+  XLSX.writeFile(wb, `alumnos_por_profesor_${MONTH_NAMES[month - 1].toLowerCase()}_${year}.xlsx`);
+}
+
+export function exportByProfessorPDF(sections: ProfessorReportSection[], month: number, year: number) {
+  const doc = new jsPDF();
+  doc.setFontSize(14);
+  doc.text(`Alumnos por profesor — ${MONTH_NAMES[month - 1]} ${year}`, 14, 16);
+  let y = 24;
+  for (const s of sections) {
+    const paid = s.students.filter((st) => st.status === 'Pagado').length;
+    const partial = s.students.filter((st) => st.status === 'Abono').length;
+    if (y > 250) { doc.addPage(); y = 16; }
+    doc.setFontSize(11);
+    doc.setTextColor(0);
+    doc.text(`${s.professor} — ${s.plan} (${formatClp(s.price)} / mes)`, 14, y);
+    doc.setFontSize(8);
+    doc.setTextColor(110);
+    doc.text(`Clases: ${s.classes}${s.sharedWith ? ` · Compartido con: ${s.sharedWith}` : ''}`, 14, y + 5);
+    doc.text(`Alumnos: ${s.students.length} | Pagados: ${paid} | Abono: ${partial} | Pendientes: ${s.students.length - paid - partial} | Recaudado: ${formatClp(s.collected)}`, 14, y + 9);
+    autoTable(doc, {
+      startY: y + 12,
+      styles: { fontSize: 8, cellPadding: 1.5 },
+      headStyles: { fillColor: [30, 30, 30], textColor: 255, fontStyle: 'bold' },
+      alternateRowStyles: { fillColor: [245, 245, 245] },
+      head: [['Alumno', 'Estado', 'Pagado (este plan)', 'Pago total del mes']],
+      body: s.students.map((st) => [
+        st.name,
+        st.status,
+        st.paid > 0 ? formatClp(st.paid) : '—',
+        st.paidMonth > 0 ? `${formatClp(st.paidMonth)}${st.plansCount > 1 ? ` (${st.plansCount} planes)` : ''}` : '—',
+      ]),
+    });
+    const last = (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable;
+    y = (last?.finalY ?? y + 20) + 10;
+  }
+  doc.save(`alumnos_por_profesor_${MONTH_NAMES[month - 1].toLowerCase()}_${year}.pdf`);
+}

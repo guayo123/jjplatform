@@ -455,14 +455,14 @@ export default function Schedules() {
               {professors.length > 0 && (
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider text-gray-400 mb-1.5">
-                    Profesor
-                    <span className="text-gray-600 font-normal ml-1 normal-case">(sobreescribe el del plan)</span>
+                    Profesor que dicta esta clase
+                    <span className="text-gray-600 font-normal ml-1 normal-case">(cuenta en Pagos → Por profesor)</span>
                   </label>
                   <FormSelect
                     value={form.professorId ?? ''}
                     onChange={(e) => setForm((f) => ({ ...f, professorId: e.target.value ? Number(e.target.value) : null }))}
                   >
-                    <option value="">Usar profesor del plan</option>
+                    <option value="">El profesor a cargo del plan</option>
                     {professors.map((p) => (
                       <option key={p.id} value={p.id}>{p.name}{p.belt ? ` · ${p.belt}` : ''}</option>
                     ))}
