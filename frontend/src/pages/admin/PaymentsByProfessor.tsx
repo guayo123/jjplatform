@@ -89,11 +89,26 @@ const GROUPS: { status: StudentMonthStatus; title: string; color: string }[] = [
  * the public page and attendance). A plan whose classes are split between professors shows under each of
  * them, with the days each one teaches. Plans with no classes go to their professor in charge.
  */
+const PERCENT_KEY = 'jj.professorPercents';
+
 export default function PaymentsByProfessor({ month, year, plans, students, payments, statusOf, canEdit, onRegister, onAbono }: Props) {
   const [schedules, setSchedules] = useState<Schedule[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [selected, setSelected] = useState<string>('all');
   const [openPlans, setOpenPlans] = useState<Set<string>>(new Set());
+  // Percentage typed per professor to compute their share of what was collected.
+  // A calculator only: kept in this browser so it isn't retyped, never sent or paid out.
+  const [percents, setPercents] = useState<Record<string, string>>(() => {
+    try { return JSON.parse(localStorage.getItem(PERCENT_KEY) || '{}'); } catch { return {}; }
+  });
+  const setPercent = (key: string, value: string) => {
+    const clean = value.replace(/[^0-9]/g, '').slice(0, 3);
+    setPercents((prev) => {
+      const next = { ...prev, [key]: clean };
+      try { localStorage.setItem(PERCENT_KEY, JSON.stringify(next)); } catch { /* storage unavailable */ }
+      return next;
+    });
+  };
 
   useEffect(() => {
     academiesApi.getSchedules().then(setSchedules).catch(() => setSchedules([])).finally(() => setLoaded(true));
@@ -314,6 +329,28 @@ export default function PaymentsByProfessor({ month, year, plans, students, paym
                 <span className="ml-2 font-semibold text-gray-800">Recaudado {formatCLP(collected)}</span>
               </p>
             </div>
+            {g.key !== 'none' && (() => {
+              const pct = Math.min(100, Number(percents[g.key] || 0));
+              return (
+                <div className="flex flex-wrap items-center gap-2 -mt-2 mb-4 text-sm text-gray-600">
+                  <label htmlFor={`pct-${g.key}`}>Calcular</label>
+                  <div className="relative">
+                    <input
+                      id={`pct-${g.key}`}
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="50"
+                      value={percents[g.key] ?? ''}
+                      onChange={(e) => setPercent(g.key, e.target.value)}
+                      className="w-16 pl-2 pr-6 py-1 rounded-lg border border-gray-300 text-gray-900 text-right"
+                    />
+                    <span className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400">%</span>
+                  </div>
+                  <span>de lo recaudado:</span>
+                  <span className="font-bold text-gray-900">{pct > 0 ? formatCLP(Math.round(collected * pct / 100)) : '—'}</span>
+                </div>
+              );
+            })()}
 
             <div className="space-y-3">
               {g.plans.map((row) => {
